@@ -1,78 +1,46 @@
-name: Build OpenJDK 17 for Android
+name: Build JRE 17 for Android 4.4 (arm)
 
-on: [push, pull_request, workflow_dispatch]
+on: workflow_dispatch
 
 jobs:
-  build_android:
-    strategy:
-      matrix:
-        arch: [ "aarch32" ]
-      fail-fast: false
-
-    name: "Build for Android ${{matrix.arch}}"
+  build:
     runs-on: ubuntu-22.04
     steps:
-    - name: Checkout repository
+    - name: Check out the Java 17 API 19 build scripts
       uses: actions/checkout@v4
-    - name: set up JDK 1.16
-      uses: actions/setup-java@v4
+      with:
+        repository: Google61/openjdk-build-android
+        ref: jre17-libapi19
+
+    - uses: actions/setup-java@v4
       with:
         distribution: temurin
-        java-version: 16
-    - name: Cache toolchain
-      id: cache-toolchain
-      uses: actions/cache@v4
-      with:
-        path: android-toolchain
-        key: android-toolchain-${{matrix.arch}}-19
-    - name: Set toolchain env
-      if: steps.cache-toolchain.outputs.cache-hit == 'true'
-      run: echo "CACHED_TOOLCHAIN=1">>$GITHUB_ENV
-    - name: Fix apt python package for Ubuntu 22.04
+        java-version: 17
+
+    - name: Get NDK r21e (newer NDKs dropped API 19)
       run: |
-        grep -rnE "apt(-get)?\s+.*install|python" . --exclude-dir=.git --exclude-dir=android-toolchain || true
-        find . -maxdepth 4 -type f -name "*.sh" -exec sed -i 's/\bpython\b/python-is-python3/g' {} +
-    - name: Inspect and patch arm API 21 check
+        wget -nv https://dl.google.com/android/repository/android-ndk-r21e-linux-x86_64.zip
+        unzip -q android-ndk-r21e-linux-x86_64.zip
+
+    - name: Fix outdated dependencies
       run: |
-        grep -rnE "minimum platform|platform.*21|API.*21|android-21" . --exclude-dir=.git --exclude-dir=android-toolchain || true
-        python3 - <<'PY'
-        import pathlib, re
-        for p in pathlib.Path(".").rglob("*.sh"):
-            if ".git" in p.parts or "android-toolchain" in p.parts:
-                continue
-            text = p.read_text(errors="ignore")
-            new = re.sub(
-                r'([^\n]*(?:minimum platform|platform.*21|android-21)[^\n]*\n[ \t]*(?:exit|return)[^\n]*)',
-                lambda m: "\n".join("# patched: " + line for line in m.group(1).splitlines()),
-                text,
-            )
-            if new != text:
-                p.write_text(new)
-                print("Patched:", p)
-        PY
-    - name: Build with CI build script
-      run: bash "ci_build_arch_${{matrix.arch}}.sh"
-    - name: Show log
-      if: ${{ failure() }}
+        sudo apt-get update
+        sudo apt-get install -y python-is-python3
+        sed -i 's/autoconf python unzip/autoconf unzip/' ci_build_global.sh
+        # The newest termux-elf-cleaner has no Makefile, so use the last version with one
+        git clone https://github.com/termux/termux-elf-cleaner
+        git -C termux-elf-cleaner checkout v1.9
+
+    - name: Build
+      run: ANDROID_NDK_HOME="$PWD/android-ndk-r21e" bash ci_build_arch_aarch32.sh
+
+    - name: Show logs
+      if: failure()
       run: |
-        if [ -d "openjdk/$LOGPATH" ]; then
-          cd "openjdk/$LOGPATH" && cat *.log
-        else
-          echo "openjdk/$LOGPATH does not exist"
-        fi
-        exit 1
-    - name: Upload JDK build output
-      uses: actions/upload-artifact@v4
+        cat openjdk/config.log 2>/dev/null | tail -n 100
+        if [ -n "$LOGPATH" ]; then tail -n 100 openjdk/$LOGPATH/*.log; fi
+
+    - uses: actions/upload-artifact@v4
       with:
-        name: "jdk17-${{matrix.arch}}"
-        path: jdk17*.tar.xz
-    - name: Upload JRE build output
-      uses: actions/upload-artifact@v4
-      with:
-        name: 'jre17-${{matrix.arch}}'
+        name: jre17-aarch32
         path: jre17*.tar.xz
-    - name: Upload JRE debuginfo build output
-      uses: actions/upload-artifact@v4
-      with:
-        name: "jre17-debuginfo-${{matrix.arch}}"
-        path: dizout
