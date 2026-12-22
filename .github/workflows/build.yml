@@ -37,6 +37,11 @@ jobs:
         sed -i '0,/^#include/s//#ifdef __ANDROID__\n#define signal android_inline_signal\n#include <signal.h>\n#undef signal\n#endif\n#include/' openjdk/src/java.base/unix/native/libjsig/jsig.c
         # Android also defines __linux__, which finds Java via /proc/self/exe (app_process); use argv[0] instead
         sed -i '/^SetExecname(char/,/^}/ s/#if defined(__linux__)/#if defined(__linux__) \&\& !defined(__ANDROID__)/' openjdk/src/java.base/unix/native/libjli/java_md.c
+        # clang lays out ARM stack frames differently from GCC, so the native stack walker
+        # segfaults while printing an error report and hides the real error. Don't walk.
+        F=openjdk/src/hotspot/os_cpu/linux_arm/os_linux_arm.cpp
+        sed -i '/^frame os::get_sender_for_C_frame/,/^}/ s/#ifdef __thumb__/#if defined(__thumb__) || defined(__clang__)/; /^frame os::current_frame/,/^}/ s/#ifdef __thumb__/#if defined(__thumb__) || defined(__clang__)/' $F
+        [ "$(grep -c 'defined(__clang__)$' $F)" -ge 2 ] || exit 1
         # If the JRE still isn't found, fall back to JAVA_HOME
         python3 - <<'PY' || exit 1
         import pathlib, sys
