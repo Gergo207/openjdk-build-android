@@ -1,5 +1,4 @@
 name: Build OpenJDK 17 for Android
-run: sed -i 's/\bpython\b/python3/g' ci_build_arch_aarch32.sh
 
 on: [push, pull_request, workflow_dispatch]
 
@@ -29,11 +28,19 @@ jobs:
     - name: Set toolchain env
       if: steps.cache-toolchain.outputs.cache-hit == 'true'
       run: echo "CACHED_TOOLCHAIN=1">>$GITHUB_ENV
+    - name: Fix apt python package for Ubuntu 22.04
+      run: sed -i 's/\bpython\b/python3/g' "ci_build_arch_${{matrix.arch}}.sh"
     - name: Build with CI build script
       run: bash "ci_build_arch_${{matrix.arch}}.sh"
     - name: Show log
       if: ${{ failure() }}
-      run: cd openjdk/$LOGPATH && cat *.log && exit 1
+      run: |
+        if [ -d "openjdk/$LOGPATH" ]; then
+          cd "openjdk/$LOGPATH" && cat *.log
+        else
+          echo "openjdk/$LOGPATH does not exist"
+        fi
+        exit 1
     - name: Upload JDK build output
       uses: actions/upload-artifact@v4
       with:
@@ -49,4 +56,3 @@ jobs:
       with:
         name: "jre17-debuginfo-${{matrix.arch}}"
         path: dizout
-
