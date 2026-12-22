@@ -29,7 +29,9 @@ jobs:
       if: steps.cache-toolchain.outputs.cache-hit == 'true'
       run: echo "CACHED_TOOLCHAIN=1">>$GITHUB_ENV
     - name: Fix apt python package for Ubuntu 22.04
-      run: grep -rn "apt" *.sh || true sed -i 's/\bpython\b/python-is-python3/g' *.sh
+      run: |
+        grep -rnE "apt(-get)?\s+.*install|python" . --exclude-dir=.git --exclude-dir=android-toolchain || true
+        find . -maxdepth 3 -name "*.sh" -exec sed -i 's/\bpython\b/python-is-python3/g' {} +
     - name: Build with CI build script
       run: bash "ci_build_arch_${{matrix.arch}}.sh"
     - name: Show log
