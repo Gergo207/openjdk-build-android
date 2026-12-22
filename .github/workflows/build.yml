@@ -32,7 +32,10 @@ jobs:
         git -C termux-elf-cleaner checkout v1.9
 
     - name: Build
-      run: ANDROID_NDK_HOME="$PWD/android-ndk-r21e" bash ci_build_arch_aarch32.sh
+      run: |
+        export ANDROID_NDK_HOME="$PWD/android-ndk-r21e"
+        export ANDROID_NDK_ROOT="$ANDROID_NDK_HOME"
+        bash ci_build_arch_aarch32.sh
 
     - name: Show logs
       if: failure()
