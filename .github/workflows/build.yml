@@ -27,6 +27,8 @@ jobs:
         sudo apt-get update
         sudo apt-get install -y python-is-python3
         sed -i 's/autoconf python unzip/autoconf unzip/' ci_build_global.sh
+        # api19.sh appends every .d file into BUILD_LIBAPI19.d, so exclude that file itself
+        sed -i 's/-name "\*\.d"/-name "*.d" ! -name BUILD_LIBAPI19.d/' api19.sh
         # The newest termux-elf-cleaner has no Makefile, so use the last version with one
         git clone https://github.com/termux/termux-elf-cleaner
         git -C termux-elf-cleaner checkout v1.9
