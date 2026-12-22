@@ -31,7 +31,7 @@ jobs:
         sed -i 's/-name "\*\.d"/-name "*.d" ! -name BUILD_LIBAPI19.d/' api19.sh
         # API 19 headers don't declare getmntent_r, so declare it after the sources are cloned
         cat >> clonejdk.sh <<'END'
-        sed -i '/#include <mntent.h>/a extern "C" mntent* getmntent_r(FILE*, struct mntent*, char*, int);' openjdk/src/java.base/unix/native/libnio/fs/mntent.cpp
+        sed -i '/#include <mntent.h>/a #ifdef __ANDROID__\nextern "C" mntent* getmntent_r(FILE*, struct mntent*, char*, int);\n#endif' openjdk/src/java.base/unix/native/libnio/fs/mntent.cpp
         END
         # The newest termux-elf-cleaner has no Makefile, so use the last version with one
         git clone https://github.com/termux/termux-elf-cleaner
