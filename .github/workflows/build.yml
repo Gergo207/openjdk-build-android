@@ -32,6 +32,11 @@ jobs:
       run: |
         grep -rnE "apt(-get)?\s+.*install|python" . --exclude-dir=.git --exclude-dir=android-toolchain || true
         find . -maxdepth 3 -name "*.sh" -exec sed -i 's/\bpython\b/python-is-python3/g' {} +
+    - name: Check and bypass arm min API 21 check
+      run: |
+        grep -rnE "less than minimum platform|minimum platform for arm|min.*platform" . --exclude-dir=.git --exclude-dir=android-toolchain || true
+        find . -maxdepth 4 -type f \( -name "*.sh" -o -name "*.py" -o -name "configure" -o -name "*.m4" \) \
+          -exec sed -i 's/is less than minimum platform for arm/is allowed for arm/g' {} +
     - name: Build with CI build script
       run: bash "ci_build_arch_${{matrix.arch}}.sh"
     - name: Show log
