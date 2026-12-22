@@ -1,9 +1,9 @@
 #!/bin/bash
 set -e
-if [ "$TARGET_JDK" == "arm" ]; then
-git clone --depth 1 https://github.com/Google61/openjdk-aarch32-jdk8u openjdk
-elif [ "$BUILD_IOS" == "1" ]; then
-git clone --depth 1 --branch ios https://github.com/PojavLauncherTeam/openjdk-multiarch-jdk8u openjdk
-else
-git clone --depth 1 https://github.com/PojavLauncherTeam/openjdk-multiarch-jdk8u openjdk
-fi
+
+git clone --depth 1 https://github.com/Google61/mobile openjdk
+
+# On Android, find the JRE through JAVA_HOME, not /proc/self/exe (that is app_process)
+F=openjdk/src/java.base/unix/native/libjli/java_md.c
+sed -i 's/^#if defined(__linux__)$/#if defined(__linux__) \&\& !defined(__ANDROID__)/' $F
+grep -q '__linux__) && !defined(__ANDROID__)' $F
